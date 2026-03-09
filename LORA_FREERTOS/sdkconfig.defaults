@@ -1,0 +1,169 @@
+# =============================================================================
+#  sdkconfig.defaults  —  ESP-IDF SDK configuration overrides
+#
+#  WHAT THIS FILE IS:
+#    PlatformIO automatically merges this file into the generated sdkconfig
+#    before building.  You never need to run "idf.py menuconfig" manually.
+#    Each setting below is explained so you know exactly what it does and
+#    whether you need to change it for your hardware.
+#
+#  HOW TO USE:
+#    Place this file in the ROOT of your PlatformIO project (same folder as
+#    platformio.ini).  It is picked up automatically.
+#
+#  HOW TO OVERRIDE AT RUNTIME:
+#    After first build, a full sdkconfig is generated in the .pio build folder.
+#    You can open it in VS Code with PlatformIO → SDK Configuration Editor,
+#    or edit sdkconfig.defaults and rebuild.
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+#  CONSOLE / DEBUG OUTPUT
+# -----------------------------------------------------------------------------
+
+# Use the ESP32-S3's built-in USB-CDC as the debug console.
+# This means you see ESP_LOG output through the USB cable directly —
+# no USB-UART bridge chip is needed on the S3 Zero Mini board.
+CONFIG_ESP_CONSOLE_USB_CDC=y
+
+# Disable the secondary console (we only want USB-CDC).
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+
+# -----------------------------------------------------------------------------
+#  FREERTOS
+# -----------------------------------------------------------------------------
+
+# Tick rate = 1000 Hz → 1 ms resolution for pdMS_TO_TICKS().
+# Default is 100 Hz (10 ms resolution) which is too coarse for LoRa timing.
+CONFIG_FREERTOS_HZ=1000
+
+# Enable the trace facility — allows vTaskList() and runtime stats.
+# Useful for debugging task starvation or stack overflows.
+# Set to "n" in production to save ~200 bytes RAM.
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+
+# Enables uxTaskGetRunTimeStats() — shows CPU % per task in the monitor.
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+
+# Wrap task functions so that if a task accidentally returns, the system
+# logs an error and restarts cleanly instead of a silent crash.
+CONFIG_FREERTOS_TASK_FUNCTION_WRAPPER=y
+
+# Stack size for app_main (the startup task before it returns).
+# 8 KB is sufficient; increase only if you add heavy stack use in app_main.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+
+# -----------------------------------------------------------------------------
+#  WATCHDOG TIMERS
+# -----------------------------------------------------------------------------
+
+# Task watchdog timeout: 30 seconds.
+# HTTP requests can take up to 8 s; compareid() adds delay(3000) — so
+# a total blocking time of ~11 s is possible.  30 s gives ample margin.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+
+# Do NOT watch the idle tasks.  Our tasks block on queues and yield
+# properly — the idle task may not run for a while, and that is OK.
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+
+
+# -----------------------------------------------------------------------------
+#  WIFI
+# -----------------------------------------------------------------------------
+
+# Static RX buffer count — 10 is enough for a single STA connection.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+
+# Dynamic RX buffer — 32 buffers handle burst HTTP responses.
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=32
+
+# Dynamic TX buffer — more efficient than static for variable payloads.
+CONFIG_ESP_WIFI_TX_BUFFER_TYPE_DYNAMIC=y
+
+# AMPDU aggregation improves throughput; keep enabled.
+CONFIG_ESP_WIFI_AMPDU_TX_ENABLED=y
+CONFIG_ESP_WIFI_AMPDU_RX_ENABLED=y
+
+
+# -----------------------------------------------------------------------------
+#  LWIP (TCP/IP stack)
+# -----------------------------------------------------------------------------
+
+# Enable SO_RCVBUF socket option — required by esp_http_client for
+# reliable large payload reception (readvalve8.php responses).
+CONFIG_LWIP_SO_RCVBUF=y
+
+# TCP receive window size — 5744 bytes is sufficient for our payloads.
+CONFIG_LWIP_TCP_WND_DEFAULT=5744
+
+
+# -----------------------------------------------------------------------------
+#  HTTP CLIENT
+# -----------------------------------------------------------------------------
+
+# We use plain HTTP only (qbitronics.com does not require HTTPS).
+# Disable HTTPS to save ~50 KB of flash (mbedTLS is not linked in).
+# If your server moves to HTTPS in future, set this to "y" and
+# also enable CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y.
+CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
+
+
+# -----------------------------------------------------------------------------
+#  HTTP SERVER  (config portal)
+# -----------------------------------------------------------------------------
+
+# Max request header length — 1024 bytes is plenty for a form POST.
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# Max URI length — 512 bytes covers our longest PHP query strings.
+CONFIG_HTTPD_MAX_URI_LEN=512
+
+# Send error responses immediately (no Nagle delay).
+CONFIG_HTTPD_ERR_RESP_NO_DELAY=y
+
+
+# -----------------------------------------------------------------------------
+#  SPIFFS
+# -----------------------------------------------------------------------------
+
+# Allow only one SPIFFS partition (we use the default one).
+CONFIG_SPIFFS_MAX_PARTITIONS=1
+
+# Use SPIFFS magic bytes to detect filesystem corruption.
+CONFIG_SPIFFS_USE_MAGIC=y
+
+
+# -----------------------------------------------------------------------------
+#  NVS
+# -----------------------------------------------------------------------------
+
+# Assert on NVS errors during development.
+# Change to "n" in production for graceful error handling.
+CONFIG_NVS_ASSERT_ERROR_CHECK=y
+
+
+# -----------------------------------------------------------------------------
+#  UART / GPIO  —  place ISR handlers in IRAM for lowest latency
+# -----------------------------------------------------------------------------
+
+# UART ISR in IRAM: the AUX pin triggers a UART read; having the ISR
+# in IRAM ensures it runs even during flash cache misses.
+CONFIG_UART_ISR_IN_IRAM=y
+
+# GPIO ISR in IRAM: our aux_isr_handler() is IRAM_ATTR; this confirms
+# the GPIO driver ISR infrastructure is also IRAM-resident.
+CONFIG_GPIO_CTRL_FUNC_IN_IRAM=y
+
+
+# -----------------------------------------------------------------------------
+#  LOGGING
+# -----------------------------------------------------------------------------
+
+# Default log level = INFO.  Change to DEBUG for verbose LoRa/HTTP tracing,
+# or WARNING/ERROR in production to reduce serial output overhead.
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y
